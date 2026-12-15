@@ -1,5 +1,10 @@
 # bedrock-profile ChangeLog
 
+## 26.6.1 - 2026-12-dd
+
+### Fixed
+- Restore previous meter transfer error handling during profile provisioning.
+
 ## 26.6.0 - 2026-12-15
 
 ### Added
