@@ -32,4 +32,8 @@ config.profile.kms.ipAllowList = ['127.0.0.1/32', '::1/128'];
 
 config['did-io'].methodOverrides.v1.disableFetch = true;
 
+// use the EDV service identity for the mock issuer
+const {services} = config['app-identity'].seeds;
+services['vc-issuer'] = {...services.edv, serviceType: 'vc-issuer'};
+
 config.meter.addMockMeters = false;

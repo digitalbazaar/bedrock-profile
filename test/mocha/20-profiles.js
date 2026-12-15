@@ -4,8 +4,9 @@
 import * as bedrock from '@bedrock/core';
 import * as database from '@bedrock/mongodb';
 import * as helpers from './helpers.js';
-import {profileAgents, profiles} from '@bedrock/profile';
+import {profileAgents, profileMeters, profiles} from '@bedrock/profile';
 import {getAppIdentity} from '@bedrock/app-identity';
+import {meters} from '@bedrock/meter';
 import {mockData} from './mock.data.js';
 import {randomUUID as uuid} from 'node:crypto';
 
@@ -98,6 +99,86 @@ describe('profiles API', () => {
       kmsMeter.profile.should.equal(profile.id);
       kmsMeter.serviceType.should.equal('webkms');
       kmsMeter.referenceId.should.equal('profile:core:webkms');
+    });
+    it('should store additional meters in the profile document', async () => {
+      const accountId = uuid();
+      const didMethod = 'v1';
+      const {id} = await helpers.createMeter({type: 'vc-issuer'});
+      const {meter} = await meters.get({id: id.split('/').pop()});
+      const {serviceId, product} = meter;
+      let error;
+      let profile;
+      try {
+        profile = await profiles.create({
+          accountId, didMethod, edvOptions, keystoreOptions,
+          additionalMeters: [{
+            id, serviceType: 'vc-issuer', serviceId, product
+          }]
+        });
+      } catch(e) {
+        error = e;
+      }
+      assertNoError(error);
+      const profileAgentRecord = await profileAgents.getByProfile({
+        accountId, profileId: profile.id, includeSecrets: true
+      });
+      const userDoc = await helpers.getUserEdvDocument({profileAgentRecord});
+      const {content: {zcaps}} = await userDoc.read();
+      const profileDoc = await helpers.getUserEdvDocument({
+        profileAgentRecord,
+        zcaps: {
+          ...profileAgentRecord.profileAgent.zcaps,
+          userDocument: zcaps['profile-edv-document']
+        }
+      });
+      const {content} = await profileDoc.read();
+      content.meters.should.have.length(1);
+      const [stored] = content.meters;
+      stored.id.should.equal(id);
+      stored.profile.should.equal(profile.id);
+      stored.serviceId.should.equal(serviceId);
+      stored.product.id.should.equal(product.id);
+    });
+    it('should resume provisioning an additional meter', async () => {
+      const accountId = uuid();
+      const didMethod = 'v1';
+      const {id} = await helpers.createMeter({type: 'vc-issuer'});
+      const meterId = id.split('/').pop();
+      const {meter} = await meters.get({id: meterId});
+
+      // make the meter unavailable during the controller update
+      await meters.remove({id: meterId});
+      let error;
+      try {
+        await profiles.create({
+          accountId, didMethod, edvOptions, keystoreOptions,
+          additionalMeters: [{
+            id, serviceType: 'vc-issuer', serviceId: meter.serviceId,
+            product: meter.product
+          }]
+        });
+      } catch(e) {
+        error = e;
+      }
+      should.exist(error);
+      error.data.type.should.equal('NotFoundError');
+      const {profileAgent} = await profileAgentCollection.findOne({
+        'profileAgent.account': accountId
+      });
+      const {profile: profileId, _meters} = profileAgent;
+      _meters.additionalMeters[0].id.should.equal(id);
+
+      // getting the profile agent should finish provisioning
+      await meters.insert({meter});
+      const result = await profileAgents.get({id: profileAgent.id});
+      should.not.exist(result.profileAgent._meters);
+      const record = await meters.get({id: meterId});
+      record.meter.controller.should.equal(profileId);
+      const {meters: profileMetersList} = await profileMeters.findByProfile(
+        {profileId});
+      profileMetersList.should.have.length(3);
+      const issuer = profileMetersList.find(record => record.meter.id === id);
+      issuer.meter.referenceId.should.equal('profile:core:vc-issuer');
     });
     it('should remove an irrecoverable profile', async () => {
       const accountId = uuid();
