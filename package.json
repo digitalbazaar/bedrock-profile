@@ -1,6 +1,6 @@
 {
   "name": "@bedrock/profile",
-  "version": "26.6.1",
+  "version": "26.6.2-0",
   "type": "module",
   "description": "Profiles for Bedrock Applications",
   "main": "./lib/index.js",
