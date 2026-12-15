@@ -15,7 +15,10 @@ mockData.productIdMap = new Map([
   ['urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41', 'webkms'],
   // edv service
   ['edv', 'urn:uuid:dbd15f08-ff67-11eb-893b-10bf48838a41'],
-  ['urn:uuid:dbd15f08-ff67-11eb-893b-10bf48838a41', 'edv']
+  ['urn:uuid:dbd15f08-ff67-11eb-893b-10bf48838a41', 'edv'],
+  // issuer service
+  ['vc-issuer', 'urn:uuid:0cfb5b2e-e384-4882-9bc4-60798bb35527'],
+  ['urn:uuid:0cfb5b2e-e384-4882-9bc4-60798bb35527', 'vc-issuer']
 ]);
 
 const accounts = mockData.accounts = {};
