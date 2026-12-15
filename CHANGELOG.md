@@ -1,6 +1,6 @@
 # bedrock-profile ChangeLog
 
-## 26.6.0 - 2026-12-dd
+## 26.6.0 - 2026-12-15
 
 ### Added
 - Add `additionalMeters` to `profiles.create()` and store those meters in the
