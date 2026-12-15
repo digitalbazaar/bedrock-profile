@@ -1,5 +1,17 @@
 # bedrock-profile ChangeLog
 
+## 26.6.0 - 2026-12-dd
+
+### Added
+- Add `additionalMeters` to `profiles.create()` and store those meters in the
+  profile document. Upgrade all processes that read profile agents before
+  creating profiles with additional meters. Finish pending transfers before
+  rolling back.
+
+### Fixed
+- Propagate errors when transferring meters instead of silently completing
+  provisioning.
+
 ## 26.5.0 - 2026-05-03
 
 ### Changed
