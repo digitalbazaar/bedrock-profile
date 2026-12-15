@@ -139,7 +139,7 @@ describe('profiles API', () => {
       stored.serviceId.should.equal(serviceId);
       stored.product.id.should.equal(product.id);
     });
-    it('should resume provisioning an additional meter', async () => {
+    it('should ignore a meter transfer error', async () => {
       const accountId = uuid();
       const didMethod = 'v1';
       const {id} = await helpers.createMeter({type: 'vc-issuer'});
@@ -160,20 +160,53 @@ describe('profiles API', () => {
       } catch(e) {
         error = e;
       }
-      should.exist(error);
-      error.data.type.should.equal('NotFoundError');
+      assertNoError(error);
       const {profileAgent} = await profileAgentCollection.findOne({
         'profileAgent.account': accountId
       });
-      const {profile: profileId, _meters} = profileAgent;
-      _meters.additionalMeters[0].id.should.equal(id);
+      should.not.exist(profileAgent._meters);
+    });
+    it('should allow another process to finish provisioning', async () => {
+      const accountId = uuid();
+      const didMethod = 'v1';
+      const {id} = await helpers.createMeter({type: 'vc-issuer'});
+      const {meter} = await meters.get({id: id.split('/').pop()});
+      const {serviceId, product} = meter;
+      const profile = await profiles.create({
+        accountId, didMethod, edvOptions, keystoreOptions,
+        additionalMeters: [{
+          id, serviceType: 'vc-issuer', serviceId, product
+        }]
+      });
+      const {id: profileId} = profile;
+      const {profileAgent} = await profileAgents.getByProfile(
+        {accountId, profileId});
 
-      // getting the profile agent should finish provisioning
-      await meters.insert({meter});
-      const result = await profileAgents.get({id: profileAgent.id});
-      should.not.exist(result.profileAgent._meters);
-      const record = await meters.get({id: meterId});
-      record.meter.controller.should.equal(profileId);
+      // simulate a process that read the record before provisioning finished
+      const {meter: edvMeter} = profile.meters.find(
+        m => m.meter.serviceType === 'edv');
+      const {meter: kmsMeter} = profile.meters.find(
+        m => m.meter.serviceType === 'webkms');
+      const {meter: issuerMeter} = profile.meters.find(m => m.meter.id === id);
+      profileAgent.sequence--;
+      profileAgent._meters = {
+        edvMeter, kmsMeter, additionalMeters: [issuerMeter]
+      };
+      let error;
+      let result;
+      try {
+        result = await profileAgents.completeProfileProvisioning({
+          profileAgentRecord: {profileAgent}
+        });
+      } catch(e) {
+        error = e;
+      }
+      assertNoError(error);
+      should.not.exist(result.profileAgentRecord.profileAgent._meters);
+      for(const {meter} of profile.meters) {
+        const record = await meters.get({id: meter.id.split('/').pop()});
+        record.meter.controller.should.equal(profileId);
+      }
       const {meters: profileMetersList} = await profileMeters.findByProfile(
         {profileId});
       profileMetersList.should.have.length(3);
